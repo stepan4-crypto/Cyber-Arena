@@ -7,7 +7,10 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from sqlalchemy import create_engine, select
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session as OrmSession
 from sqlalchemy.orm import sessionmaker
 
@@ -26,6 +29,15 @@ class SQLRepository(SessionRepository):
                  SQLite: "sqlite:///data/cyber_arena.db"
                  MS SQL: "mssql+pyodbc://user:pass@server/db?driver=ODBC+Driver+18+for+SQL+Server"
         """
+        url = make_url(dsn)
+        database = url.database
+        if (
+            url.get_backend_name() == "sqlite"
+            and database not in (None, "", ":memory:")
+            and not database.startswith("file:")
+        ):
+            Path(database).parent.mkdir(parents=True, exist_ok=True)
+
         self._engine = create_engine(dsn, echo=False, future=True)
         Base.metadata.create_all(self._engine)  # создание таблиц при первом запуске
         self._session_factory = sessionmaker(bind=self._engine, expire_on_commit=False)
